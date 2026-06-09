@@ -1,10 +1,3 @@
-/*
- * Sistema de Manutenção de Contas Bancárias
- * Utiliza arquivo binário com registros de tamanho fixo.
- * Acesso posicional via fseek(), leitura/escrita via fread()/fwrite(),
- * e rewind() para reiniciar a leitura do arquivo.
- */
-
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -14,15 +7,13 @@
 #define CONTA_VAZIA   0
 #define CONTA_ATIVA   1
 
-/* ── Estrutura do registro ─────────────────────────────────────── */
 typedef struct {
-    int    numero;          /* número da conta                     */
-    char   nome[MAX_NOME];  /* nome do titular                     */
-    double saldo;           /* saldo atual                         */
-    int    status;          /* CONTA_ATIVA (1) ou CONTA_VAZIA (0)  */
+    int    numero;
+    char   nome[MAX_NOME];
+    double saldo;
+    int    status;
 } Cliente;
 
-/* ── Protótipos ─────────────────────────────────────────────────── */
 FILE *abrirArquivo(const char *modo);
 void  cadastrarCliente(void);
 void  consultarCliente(void);
@@ -33,9 +24,6 @@ void  repetirListagem(void);
 void  exibirMenu(void);
 void  limparBuffer(void);
 
-/* ================================================================
- *  MAIN
- * ================================================================ */
 int main(void) {
     int opcao;
 
@@ -76,9 +64,6 @@ int main(void) {
     return 0;
 }
 
-/* ================================================================
- *  Exibe o menu principal
- * ================================================================ */
 void exibirMenu(void) {
     printf("\n------ MENU ------\n");
     printf("1. Cadastrar novo cliente\n");
@@ -91,14 +76,9 @@ void exibirMenu(void) {
     printf("------------------\n");
 }
 
-/* ================================================================
- *  Abre o arquivo de dados no modo indicado.
- *  Retorna NULL em caso de erro.
- * ================================================================ */
 FILE *abrirArquivo(const char *modo) {
     FILE *fp = fopen(ARQUIVO_DADOS, modo);
     if (fp == NULL && modo[0] != 'w') {
-        /* Arquivo ainda não existe → cria vazio */
         fp = fopen(ARQUIVO_DADOS, "wb");
         if (fp) fclose(fp);
         fp = fopen(ARQUIVO_DADOS, modo);
@@ -106,22 +86,17 @@ FILE *abrirArquivo(const char *modo) {
     return fp;
 }
 
-/* ================================================================
- *  Limpa o buffer de entrada
- * ================================================================ */
 void limparBuffer(void) {
     int c;
-    while ((c = getchar()) != '\n' && c != EOF);
+    while ((c = getchar()) != '\n' && c != EOF) {}
 }
 
-/* ================================================================
- *  1. Cadastrar um novo cliente em uma posição específica
- * ================================================================ */
 void cadastrarCliente(void) {
     Cliente c;
     FILE   *fp;
     long    posicao;
     int     num;
+    int     i;
 
     printf("\n=== Cadastrar Cliente ===\n");
     printf("Informe a posição (0, 1, 2, ...): ");
@@ -132,14 +107,13 @@ void cadastrarCliente(void) {
     }
     limparBuffer();
 
-    /* Verifica se a posição já está ocupada */
     fp = abrirArquivo("r+b");
     if (fp == NULL) {
         printf("Erro ao abrir o arquivo.\n");
         return;
     }
 
-    posicao = (long)num * (long)sizeof(Cliente);
+    posicao = num * sizeof(Cliente);
     fseek(fp, posicao, SEEK_SET);
 
     if (fread(&c, sizeof(Cliente), 1, fp) == 1 && c.status == CONTA_ATIVA) {
@@ -148,7 +122,6 @@ void cadastrarCliente(void) {
         return;
     }
 
-    /* Preenche o novo registro */
     printf("Número da conta: ");
     if (scanf("%d", &c.numero) != 1) {
         printf("Entrada inválida.\n");
@@ -160,7 +133,12 @@ void cadastrarCliente(void) {
 
     printf("Nome do titular: ");
     fgets(c.nome, MAX_NOME, stdin);
-    c.nome[strcspn(c.nome, "\n")] = '\0';   /* remove '\n' */
+    for (i = 0; c.nome[i] != '\0'; i++) {
+        if (c.nome[i] == '\n') {
+            c.nome[i] = '\0';
+            break;
+        }
+    }
 
     printf("Saldo inicial: R$ ");
     if (scanf("%lf", &c.saldo) != 1) {
@@ -172,7 +150,6 @@ void cadastrarCliente(void) {
     limparBuffer();
     c.status = CONTA_ATIVA;
 
-    /* Grava na posição escolhida */
     fseek(fp, posicao, SEEK_SET);
     if (fwrite(&c, sizeof(Cliente), 1, fp) != 1) {
         printf("Erro ao gravar o registro.\n");
@@ -183,9 +160,6 @@ void cadastrarCliente(void) {
     fclose(fp);
 }
 
-/* ================================================================
- *  2. Consultar um cliente pelo número da conta
- * ================================================================ */
 void consultarCliente(void) {
     Cliente c;
     FILE   *fp;
@@ -206,7 +180,6 @@ void consultarCliente(void) {
         return;
     }
 
-    /* Percorre todos os registros procurando o número */
     while (fread(&c, sizeof(Cliente), 1, fp) == 1) {
         if (c.status == CONTA_ATIVA && c.numero == num) {
             printf("\n--- Dados do Cliente ---\n");
@@ -224,9 +197,6 @@ void consultarCliente(void) {
     fclose(fp);
 }
 
-/* ================================================================
- *  3. Atualizar o saldo de um cliente
- * ================================================================ */
 void atualizarSaldo(void) {
     Cliente c;
     FILE   *fp;
@@ -264,7 +234,6 @@ void atualizarSaldo(void) {
 
             c.saldo = novoSaldo;
 
-            /* Volta ao início deste registro e regrava */
             fseek(fp, posicao, SEEK_SET);
             if (fwrite(&c, sizeof(Cliente), 1, fp) != 1)
                 printf("Erro ao gravar o registro.\n");
@@ -274,7 +243,7 @@ void atualizarSaldo(void) {
             encontrado = 1;
             break;
         }
-        posicao += (long)sizeof(Cliente);
+        posicao += sizeof(Cliente);
     }
 
     if (!encontrado)
@@ -283,14 +252,12 @@ void atualizarSaldo(void) {
     fclose(fp);
 }
 
-/* ================================================================
- *  4. Encerrar conta (marcar como CONTA_VAZIA)
- * ================================================================ */
 void encerrarConta(void) {
     Cliente c;
     FILE   *fp;
     int     num, encontrado = 0;
     long    posicao;
+    char    resp;
 
     printf("\n=== Encerrar Conta ===\n");
     printf("Número da conta: ");
@@ -311,7 +278,6 @@ void encerrarConta(void) {
     while (fread(&c, sizeof(Cliente), 1, fp) == 1) {
         if (c.status == CONTA_ATIVA && c.numero == num) {
             printf("Encerrar a conta de '%s'? (s/n): ", c.nome);
-            char resp;
             resp = getchar();
             limparBuffer();
 
@@ -328,7 +294,7 @@ void encerrarConta(void) {
             encontrado = 1;
             break;
         }
-        posicao += (long)sizeof(Cliente);
+        posicao += sizeof(Cliente);
     }
 
     if (!encontrado)
@@ -337,9 +303,6 @@ void encerrarConta(void) {
     fclose(fp);
 }
 
-/* ================================================================
- *  5. Listar todos os clientes ativos
- * ================================================================ */
 void listarClientes(void) {
     Cliente c;
     FILE   *fp;
@@ -354,16 +317,12 @@ void listarClientes(void) {
         return;
     }
 
-    printf("%-6s  %-4s  %-*s  %s\n", "Posição", "Conta", MAX_NOME, "Nome", "Saldo");
-    printf("%-6s  %-4s  %-*s  %s\n",
-           "-------", "-----",
-           MAX_NOME, "--------------------------------------------------",
-           "----------");
+    printf("Posicao  Conta  Nome                                               Saldo\n");
+    printf("-------  -----  -------------------------------------------------- ----------\n");
 
     while (fread(&c, sizeof(Cliente), 1, fp) == 1) {
         if (c.status == CONTA_ATIVA) {
-            printf("%-7d  %-5d  %-*s  R$ %.2f\n",
-                   posicao, c.numero, MAX_NOME, c.nome, c.saldo);
+            printf("%-7d  %-5d  %-50s  R$ %.2f\n", posicao, c.numero, c.nome, c.saldo);
             total++;
         }
         posicao++;
@@ -377,9 +336,6 @@ void listarClientes(void) {
     fclose(fp);
 }
 
-/* ================================================================
- *  6. Repetir a listagem usando rewind()
- * ================================================================ */
 void repetirListagem(void) {
     Cliente c;
     FILE   *fp;
@@ -394,23 +350,18 @@ void repetirListagem(void) {
         return;
     }
 
-    /* Simula leitura avançada e depois rebobina */
     printf("Avançando até o final do arquivo...\n");
-    while (fread(&c, sizeof(Cliente), 1, fp) == 1) { /* apenas avança */ }
+    while (fread(&c, sizeof(Cliente), 1, fp) == 1) {}
 
     printf("Chamando rewind() para voltar ao início...\n\n");
-    rewind(fp);  /* ← retorna ao byte 0 do arquivo */
+    rewind(fp);
 
-    printf("%-6s  %-4s  %-*s  %s\n", "Posição", "Conta", MAX_NOME, "Nome", "Saldo");
-    printf("%-6s  %-4s  %-*s  %s\n",
-           "-------", "-----",
-           MAX_NOME, "--------------------------------------------------",
-           "----------");
+    printf("Posicao  Conta  Nome                                               Saldo\n");
+    printf("-------  -----  -------------------------------------------------- ----------\n");
 
     while (fread(&c, sizeof(Cliente), 1, fp) == 1) {
         if (c.status == CONTA_ATIVA) {
-            printf("%-7d  %-5d  %-*s  R$ %.2f\n",
-                   posicao, c.numero, MAX_NOME, c.nome, c.saldo);
+            printf("%-7d  %-5d  %-50s  R$ %.2f\n", posicao, c.numero, c.nome, c.saldo);
             total++;
         }
         posicao++;
